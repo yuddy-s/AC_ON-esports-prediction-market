@@ -14,6 +14,8 @@ Deliver the final working product, final demonstration, finalized repository/doc
 - Yudhveer owns final backend/indexer/oracle operations, recovery verification, deployment runbook, and developer-guide completion.
 - Every team member contributes evidence to the retrospective, including successful and unsuccessful AI-assisted work and how generated changes were reviewed.
 
+Economics reference: [economic rationale, parameter values, and accounting limitations](../M6_ECONOMICS.md).
+
 ## Exit Criteria
 
 - The release commit passes all component and integration checks and is tagged for submission.
