@@ -78,16 +78,3 @@ and [frontend trade bounds](../../frontend/src/tradeMath.ts).
 Prior evidence: [M5 economics results and market 0 VOID reconciliation](testing/M5_ECONOMIC_RESULTS.md),
 [market 2 live VRF settlement and accounting](../../deployments/m5-sepolia-lifecycle-2026-11-19/cross-layer/README.md),
 and [rounding and independent pricing vectors](testing/PRICING_ROUNDING.md).
-
-## Final report wording
-
-| Section 3 feature | Description |
-|---|---|
-| LMSR pricing and guarded trading | The LMSR market maker sets YES and NO prices from outstanding shares using `b = 50`. The creator deposits 34.657359 ACON to cover the binary market maker's bounded loss. Each buy or sell is capped at 100 shares, and the contract enforces the user's maximum cost or minimum proceeds. |
-| Claims, challenge bonds, and creator surplus | Winning shares redeem for one test ACON each. VOID pays half of a wallet's combined holdings, rounded down. A 10 ACON challenge bond is held separately and refunded when settlement changes the proposal. The creator can withdraw collateral in excess of remaining claim liabilities after settlement. |
-
-For Section 7, the trade-off is between numerical and accounting guarantees and market
-flexibility. The pricing domain is bounded, the bond and liquidity are fixed, and exact base-unit
-amounts can differ from what the UI displays. In M5, comparing receipts with indexed records
-exposed a stale share-total bug after payout. For future releases, include a receipt-to-projection
-check in the settlement regression run and retain a separate live test for VRF fulfillment.
