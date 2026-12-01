@@ -1,104 +1,169 @@
 # AC_ON Developer Guide
 
-Status: Milestone 5 draft. The Vercel frontend and free Render API are public. Supabase and Sepolia
-are persistent public dependencies; the indexer, registrar, proposer, and PandaScore tools are
-operator-run locally during controlled integration windows.
+Status: final release guide. AC_ON is deployed on Vercel, Render, Supabase PostgreSQL, and Ethereum
+Sepolia. The canonical contract handoff is
+[`deployments/sepolia-2026-11-02/manifest.post-setup.json`](../deployments/sepolia-2026-11-02/manifest.post-setup.json).
 
 ## Architecture And Trust Boundaries
 
-Ethereum Sepolia contracts are authoritative for fixture registration, markets, positions, resolver
-selection, settlement, and payouts. FastAPI and PostgreSQL provide reviewed source workflows and
-derived reads. The indexer waits for two confirmations and can rebuild only chain-derived rows.
-Registrar and proposer are separate least-privilege processes and accounts. PandaScore is
-informational and must pass the independent [evidence review checklist](agent/EVIDENCE_REVIEW_CHECKLIST.md).
+Ethereum Sepolia contracts are authoritative for fixture registration, markets, positions,
+resolution, and payouts. The React frontend combines direct contract reads with indexed history
+from FastAPI. Supabase stores rebuildable projections and non-rebuildable operational/audit records.
 
-The public deployment is defined by `deployments/sepolia-2026-11-02/manifest.post-setup.json` and its
-versioned ABI. Never pair its contract address with another ABI or deployment block.
+The Render deployment separates four processes:
 
-## Codebase
+- `acon-api`: public FastAPI web service; no signer key.
+- `acon-indexer`: exactly one event indexer; no signer key.
+- `acon-registrar`: submits independently approved fixture registrations with only the registrar key.
+- `acon-proposer`: submits independently reviewed outcomes with only the proposer key.
 
-- `contracts/`: Solidity, Foundry tests, deployment and Anvil journeys.
-- `backend/app/`: API, source/review workflows, indexer, gateways, and workers.
+PandaScore supplies informational observations and never determines settlement. An observation must
+pass the independent [evidence review checklist](agent/EVIDENCE_REVIEW_CHECKLIST.md) before either
+signer workflow can proceed.
+
+See the [final architecture](agent/ARCHITECTURE.md) and
+[deployment runbook](agent/DEPLOYMENT_RUNBOOK.md) for the complete trust and operations model.
+
+## Repository Map
+
+- `contracts/`: Solidity contracts, Foundry tests, deployments, and Anvil journeys.
+- `backend/app/`: FastAPI, source/review workflows, indexer, gateways, and worker processes.
 - `backend/migrations/`: append-only Alembic revisions through `20261102_0008`.
-- `backend/scripts/`: operator import/review, handoff validation, and smoke commands.
-- `frontend/src/`: React UI, wallet writes, contract reads, and indexed history.
-- `deployments/`: public manifests, versioned ABIs, receipts, and sanitized evidence.
+- `backend/scripts/`: imports, reviews, handoff validation, and public smoke tooling.
+- `frontend/src/`: React UI, direct contract reads/writes, and indexed-data clients.
+- `deployments/`: manifests, versioned ABIs, receipts, and sanitized evidence.
+- `docs/agent/testing/`: integration results, defect records, and layer-specific evidence.
 
 ## Local Setup
 
-1. Copy the backend and frontend environment examples to their ignored local files.
-2. From `backend/`, create a virtual environment and install `requirements.txt`.
-3. Run `alembic current`; review the target database before `alembic upgrade head`.
-4. From `frontend/`, run `npm ci`.
-5. Start FastAPI, exactly one indexer, the frontend, and—only when intended—the registrar and
-   proposer using the M4 application runbook.
+### Backend
 
-Never print secrets during diagnostics. Safe-owner, resolver, creator, trader, and challenger keys
-do not belong in service configuration. Browser variables contain public values only.
+```powershell
+cd backend
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+alembic current
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+Use SQLite for fast local unit work or a disposable PostgreSQL database for production-parity
+testing. Inspect the target before any migration. Never point tests at Supabase.
+
+Run workers from separate terminals using the same public chain configuration and database:
+
+```powershell
+python -m app.indexer.worker
+python -m app.registrar_process
+python -m app.proposer_process
+```
+
+Use `--once` for one controlled pass. Run exactly one indexer. Start registrar/proposer only when
+their queues and signer scopes have been checked.
+
+### Frontend
+
+```powershell
+cd frontend
+npm ci
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Only public `VITE_*` configuration belongs in `.env.local`. Never expose RPC secrets, database URLs,
+provider tokens, or private keys to the browser.
+
+## Environment Scoping
+
+| Process | Required private configuration | Must not receive |
+|---|---|---|
+| API | `DATABASE_URL` | RPC/provider credentials and every private key |
+| Indexer | `DATABASE_URL`, `SEPOLIA_RPC_URL` | Registrar/proposer keys |
+| Registrar | `DATABASE_URL`, `SEPOLIA_RPC_URL`, `REGISTRAR_PRIVATE_KEY` | Proposer, Safe-owner, or resolver keys |
+| Proposer | `DATABASE_URL`, `SEPOLIA_RPC_URL`, `PROPOSER_PRIVATE_KEY` | Registrar, Safe-owner, or resolver keys |
+| Private import/review operator | `DATABASE_URL`, PandaScore token when enabled | Any browser exposure |
+| Frontend | Public chain, contract, ABI, and API values only | All secrets |
+
+All chain consumers must agree on chain `11155111`, PredictionMarket
+`0x03ae48f03C7822540a91DA2168602bd49dC510E9`, deployment block `12051223`, and the
+versioned ABI in the canonical manifest.
+
+## Database And Migrations
+
+The final migration head is `20261102_0008`.
+
+1. Back up the database and record the current revision and table counts.
+2. Confirm the connection points to the intended environment without printing credentials.
+3. Run `alembic current`, review pending revisions, then run `alembic upgrade head` once.
+4. Verify the final revision and compare pre/post counts. Never reset, drop, or overwrite shared data.
+
+Chain-derived rows may be rebuilt. Provider observations, reviews, requests, assessments, intents,
+attempts, and audit records must be preserved.
 
 ## Verification
 
 ```text
-backend:  pytest
+backend:  python -m pytest
 frontend: npm test; npm run typecheck; npm run build
+browser:  npm run test:e2e
 contracts: forge fmt --check; forge build; forge test
 public:   python -m scripts.smoke_public --api-base-url URL --frontend-url URL --manifest ../deployments/sepolia-2026-11-02/manifest.post-setup.json --max-indexer-age-seconds 120 --max-indexer-lag-blocks 20
 ```
 
-GitHub Actions additionally runs a disposable PostgreSQL 16 job for migrations, uint256 precision,
-replay, rebuild preservation, and reorganization behavior. Existing SQLite tests remain the fast
-unit path. Foundry CI also runs ABI/source/runtime checks, pricing vectors, six Anvil journeys,
-Slither, coverage, and secret scanning.
+GitHub Actions also uses disposable PostgreSQL 16 to verify all migrations, 78-digit `uint256`
+precision, incremental indexing, duplicate delivery, missed ranges, replay, reorganization, and
+rebuild preservation. Foundry CI covers unit, fuzz, invariant, six Anvil journeys, ABI/source/runtime
+checks, pricing vectors, Slither, and coverage. Secret scanning runs separately.
 
-## Hybrid Render, Supabase, And Local-Worker Deployment
+## Deployment
 
-The deployed M5 topology uses the public Vercel frontend at
-`https://acon-esports-market.vercel.app`, the free Render API at
-`https://ac-on-esports-prediction-market.onrender.com`, Supabase PostgreSQL, and the Sepolia M4
-contracts. The root `render.yaml` documents an optional paid-worker topology; it is not the topology
-currently deployed. Do not sync that Blueprint when the intent is to use only the free API.
+The root `render.yaml` is the reviewed service definition. Automatic deployments are disabled so
+signer processes do not restart from unreviewed commits. Deploy in this order:
 
-1. Rotate any exposed credential, back up Supabase, and record revision/table counts. Expected head
-   is `20261102_0008`.
-2. Create a free Render web service from `dev`, leave the root directory unset, build with
-   `pip install -r backend/requirements.txt`, and start with
-   `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-3. Give the API only `DATABASE_URL`, exact `FRONTEND_ORIGIN`, and explicit
-   `INDEXER_CHAIN_ID=11155111`. Never give it RPC/provider credentials or private keys.
-4. Confirm `/health`, then run exactly one local indexer from `backend/` with
-   `python -m app.indexer.worker`. Use `--once` for a catch-up pass or leave it polling during a
-   demonstration. The API reads the resulting Supabase projections without a restart.
-5. Inspect expected jobs before running `python -m app.registrar_process` or
-   `python -m app.proposer_process`. Each uses its separate local signer account; stop it after the
-   intended job is confirmed. `--once` performs one controlled processing pass.
-6. Run PandaScore import/review commands only from the private operator environment.
-7. While the local indexer is current, run the public smoke command and record sanitized evidence.
+1. Back up Supabase and apply migration `20261102_0008`.
+2. Deploy the API and verify `/health` and exact Vercel CORS.
+3. Deploy exactly one indexer and wait for `/api/v2/indexer/status` to report the correct chain,
+   contract, ABI, deployment block, recent update time, and acceptable block lag.
+4. Deploy registrar and proposer with separate managed secrets and narrow on-chain roles.
+5. Deploy/redeploy Vercel with the public Render API URL.
+6. Run the read-only public smoke, then a controlled wallet lifecycle test.
 
-The laptop must remain awake while a continuously polling local worker is needed. When it stops,
-the frontend and API remain public but indexed projections become stale. Evidence and presentation
-material must call these processes `local operator-run workers`, not hosted Render workers.
+Public endpoints:
+
+- <https://acon-esports-market.vercel.app>
+- <https://ac-on-esports-prediction-market.onrender.com>
+- <https://ac-on-esports-prediction-market.onrender.com/health>
 
 ## Monitoring And Recovery
 
-- `/health` checks API/database availability.
-- `/api/v2/indexer/status` must match chain, contract, deployment block, ABI, safe block, and recent
-  update time. A small lag with an old timestamp is stale.
-- On indexer failure, stop duplicate local processes, retain one worker, verify configuration, then
-  resume from the stored checkpoint.
-- On signer uncertainty, check receipt, nonce, and contract state before retrying.
-- Rebuild only chain-derived fixtures, markets, events, positions, and checkpoints. Preserve source,
-  review, registration, assessment, intent, attempt, and audit records.
-- During provider failure, retain the last observation and stop new proposal work.
-- On key compromise, stop the worker, revoke the role through the Safe, grant/fund a replacement,
-  reconcile pending state, update the managed secret, and restart.
-- Never reset/drop the shared database or downgrade it as routine recovery.
+- `/health` proves API/database readiness. A failure returns a non-success status.
+- `/api/v2/indexer/status` must be checked for both timestamp age and block lag.
+- On indexer failure, ensure there is only one instance, verify chain/ABI configuration, and resume
+  from the stored checkpoint. Use `--rebuild` only in a maintenance window.
+- On signer uncertainty, check receipt, signer nonce, job attempt, and contract state before retrying.
+- During provider failure, keep the last observation and stop new proposal work.
+- Restart one service at a time and verify no duplicate log, job, intent, or transaction appears.
+- Never manually advance checkpoints, reset the shared database, or downgrade it as routine recovery.
+
+### Key Rotation
+
+1. Disable the affected signer worker.
+2. Revoke its role through the 2-of-3 Safe.
+3. Generate and fund a replacement testnet-only account privately.
+4. Grant only the replacement's required role.
+5. Reconcile pending jobs, receipts, nonces, and contract state.
+6. Replace the managed secret without logging it and restart the single worker.
+7. Record only public addresses and transaction hashes in sanitized evidence.
+
+Safe-owner and resolver keys are never application-service secrets.
 
 ## Contributing And Evidence
 
-Branch from `dev`, keep changes scoped, add regression tests, and open a PR back to `dev`. Do not
-change the frozen ABI, public APIs, or database meaning without cross-layer review. Every M5 PR
-updates affected setup/recovery instructions, the integration matrix, and any defect entry.
+Branch from `dev`, keep changes scoped, add regression coverage, and open a PR back to `dev`. Do not
+change the frozen ABI, API semantics, or database meaning without cross-layer review.
 
-Evidence must distinguish CI, local Anvil, public Sepolia, hosted services, and manual browser work.
-Store only public URLs, transaction hashes, blocks, sanitized screenshots, and generated summaries;
-never store credentials, raw signatures, or secret-bearing logs.
+Evidence must distinguish automated CI, local Anvil, public Sepolia, hosted services, and manual
+browser tests. Store only public URLs, addresses, transaction hashes, blocks, and sanitized output.
+Never store credentials, raw signatures, private provider responses, or secret-bearing logs.

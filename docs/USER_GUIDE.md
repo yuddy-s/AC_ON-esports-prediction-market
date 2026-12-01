@@ -1,9 +1,9 @@
 # AC_ON User Guide
 
-Status: Milestone 5 draft, updated November 21, 2026; to be finalized for Milestone 6. Public site:
+Status: final release guide, updated November 30, 2026. Public site:
 **https://acon-esports-market.vercel.app** (Ethereum Sepolia testnet), backed by the hosted API at
-https://ac-on-esports-prediction-market.onrender.com. Screenshots were taken from the public site on
-November 20, 2026, with no wallet connected.
+https://ac-on-esports-prediction-market.onrender.com. The screenshots show the public application;
+wallet-specific actions require a disposable Sepolia account.
 
 ## What AC_ON Is
 
@@ -40,8 +40,10 @@ cannot send transactions. Use MetaMask to claim ACON, trade, challenge, vote or 
 ![Fixture catalog](images/user-guide/04-fixtures.png)
 
 - **Fixtures** lists imported matches from the fixture API. Filter by **Upcoming**, **Finished**,
-  **All** and by game. Each row shows the provider status (for example `SCHEDULED`, `POSTPONED`) and
-  the on-chain registration status (`NOT REGISTERED`, `REQUESTED`, `REGISTERED`).
+  **All** and by game, then use the page controls to browse the complete result set. Upcoming and
+  finished placement follows the match status and scheduled time rather than leaving expired
+  fixtures in the upcoming list. Each row shows the provider status (for example `SCHEDULED`,
+  `POSTPONED`) and the on-chain registration status (`NOT REGISTERED`, `REQUESTED`, `REGISTERED`).
 - A fixture is not a market. The fixture page keeps the provider observation separate from the
   independent operator review and the confirmed on-chain registration.
 - For an eligible reviewed fixture, open it and select **Request on-chain registration**, then sign
@@ -55,10 +57,9 @@ cannot send transactions. Use MetaMask to claim ACON, trade, challenge, vote or 
 
 ## Trading
 
-**Current demo availability (November 21, 2026):** All three existing Sepolia markets have passed
-their trading deadlines. They remain available for read-only inspection, including MKT-002's
-completed dispute. To try the trading steps below, a new market must first be created for an
-eligible reviewed fixture using the registration and creation flow above.
+Trading is available only on a market whose deadline has not passed. Settled and expired markets
+remain useful for read-only history, resolution, and claim inspection. If no open market is listed,
+create one from an eligible reviewed and registered fixture using the flow above.
 
 ![Market page](images/user-guide/02-market.png)
 
@@ -139,5 +140,5 @@ mobile app's built-in browser to sign transactions on a phone.
 ## Evidence And Support
 
 For course testing, record only public URLs, public wallet addresses, transaction hashes, blocks,
-and sanitized screenshots. Report reproducible defects using the M5 defect template; never attach
-private keys, tokens, database/RPC URLs, or recovery phrases.
+and sanitized screenshots. Report reproducible defects with steps, expected/actual behavior, and
+the environment; never attach private keys, tokens, database/RPC URLs, or recovery phrases.
