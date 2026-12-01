@@ -1,12 +1,13 @@
 """Read-only fixture catalog; source data is not a registered market."""
 
 from datetime import UTC, datetime
+from typing import Literal
 
 from eth_abi import encode
 from eth_utils import keccak
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -78,6 +79,7 @@ class FixtureListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+    game_ids: list[str]
 
 
 class ChallengeCreate(BaseModel):
@@ -218,6 +220,7 @@ def list_fixtures(
     match_status: str | None = None,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    status_group: Literal["upcoming", "finished"] | None = None,
     session: Session = Depends(get_session),
 ) -> FixtureListResponse:
     # A result may arrive in a result-only import. Its latest observation is
@@ -230,15 +233,25 @@ def list_fixtures(
         .correlate(Fixture)
         .scalar_subquery()
     )
+    effective_status = func.coalesce(latest_result_status, Fixture.match_status)
+    # Match the catalog's display grouping without changing the provider status.
+    upcoming = or_(
+        effective_status.in_(("live", "postponed")),
+        and_(effective_status == "scheduled", Fixture.scheduled_start > datetime.now(UTC)),
+    )
     filters = []
     if game_id is not None:
         filters.append(Fixture.game_id == game_id)
     if match_status is not None:
-        filters.append(func.coalesce(latest_result_status, Fixture.match_status) == match_status)
+        filters.append(effective_status == match_status)
+    if status_group == "upcoming":
+        filters.append(upcoming)
+    elif status_group == "finished":
+        filters.append(~upcoming)
     total = session.scalar(select(func.count()).select_from(Fixture).where(*filters)) or 0
     fixtures = session.scalars(
         select(Fixture).where(*filters).order_by(
-            case((func.coalesce(latest_result_status, Fixture.match_status).in_(("scheduled", "live", "postponed")), 0), else_=1),
+            case((upcoming, 0), else_=1),
             Fixture.scheduled_start,
             Fixture.id,
         ).offset(offset).limit(limit)
@@ -248,6 +261,7 @@ def list_fixtures(
         total=total,
         limit=limit,
         offset=offset,
+        game_ids=list(session.scalars(select(Fixture.game_id).distinct().order_by(Fixture.game_id))),
     )
 
 

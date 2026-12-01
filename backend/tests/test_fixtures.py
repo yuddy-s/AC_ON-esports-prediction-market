@@ -1,5 +1,5 @@
 from collections.abc import Generator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -120,6 +120,8 @@ def test_result_only_import_updates_catalog_status_without_mutating_schedule(ses
     try:
         with TestClient(app) as client:
             assert client.get("/api/fixtures?match_status=scheduled").json()["total"] == 0
+            assert client.get("/api/fixtures?status_group=upcoming").json()["total"] == 0
+            assert client.get("/api/fixtures?status_group=finished").json()["total"] == 1
             finished = client.get("/api/fixtures?match_status=completed").json()
             assert finished["total"] == 1
             assert finished["items"][0]["match_status"] == "completed"
@@ -178,6 +180,46 @@ def test_fixture_catalog_api_and_result_history(session: Session) -> None:
             assert client.get(f"/api/fixtures/{item['id']}/results").json()[0]["evidence_hash"] == "0x" + "11" * 32
             assert client.get("/api/fixtures?game_id=cs2").json()["total"] == 0
             assert client.get("/api/fixtures/999").status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_catalog_filters_across_pages_without_changing_provider_status(session: Session) -> None:
+    base = deterministic_mock().model_dump(mode="json")["fixtures"][0]
+    now = datetime.now(UTC)
+    past = (now - timedelta(days=1)).isoformat()
+    future = (now + timedelta(days=1)).isoformat()
+    fixtures = [
+        {**base, "external_match_id": f"past-{i}", "scheduled_start": past, "match_status": "scheduled"}
+        for i in range(101)
+    ]
+    fixtures.extend([
+        {**base, "external_match_id": "future", "game_id": "cs2", "scheduled_start": future, "match_status": "scheduled"},
+        {**base, "external_match_id": "live", "game_id": "cs2", "scheduled_start": past, "match_status": "live"},
+        {**base, "external_match_id": "postponed", "game_id": "cs2", "scheduled_start": past, "match_status": "postponed"},
+    ])
+    import_document(session, FixtureImportDocument.model_validate({"fixtures": fixtures, "results": []}))
+    session.commit()
+
+    def override() -> Generator[Session, None, None]:
+        yield session
+
+    app.dependency_overrides[get_session] = override
+    try:
+        with TestClient(app) as client:
+            upcoming = client.get("/api/fixtures?status_group=upcoming&game_id=cs2&limit=2").json()
+            assert upcoming["total"] == 3
+            assert [row["external_match_id"] for row in upcoming["items"]] == ["live", "postponed"]
+            next_upcoming = client.get("/api/fixtures?status_group=upcoming&game_id=cs2&limit=2&offset=2").json()
+            assert [row["external_match_id"] for row in next_upcoming["items"]] == ["future"]
+            finished_page = client.get("/api/fixtures?status_group=finished&game_id=valorant&limit=100").json()
+            assert (finished_page["total"], len(finished_page["items"])) == (101, 100)
+            final_page = client.get("/api/fixtures?status_group=finished&game_id=valorant&limit=100&offset=100").json()
+            assert final_page["game_ids"] == ["cs2", "valorant"]
+            assert [(row["external_match_id"], row["match_status"]) for row in final_page["items"]] == [
+                ("past-100", "scheduled"),
+            ]
+            assert client.get("/api/fixtures?status_group=unknown").status_code == 422
     finally:
         app.dependency_overrides.clear()
 

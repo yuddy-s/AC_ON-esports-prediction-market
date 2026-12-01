@@ -1,35 +1,27 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { API_URL, FIXTURE_SOURCE } from "./config";
 import { Badge } from "./Badge";
-import { fetchFixtures, type Fixture } from "./fixturesApi";
-import { describeRegistration, fixtureStatusGroup, fixtureStatusView, gameLabel } from "./fixtureStatus";
+import { fetchFixtures, type Fixture, type FixtureFilters } from "./fixturesApi";
+import { describeRegistration, fixtureStatusView, gameLabel } from "./fixtureStatus";
 import { useOnChainRegistrations } from "./CreateMarket";
 import { fixtureHref } from "./router";
 import { Tag } from "./ui";
 
-type StatusFilter = "upcoming" | "finished" | "all";
-
-function matchesFilter(fixture: Fixture, status: StatusFilter, game: string, nowMs: number): boolean {
-  if (game !== "all" && fixture.game_id !== game) return false;
-  if (status !== "all") return fixtureStatusGroup(fixture, nowMs) === status;
-  return true;
-}
-
 export function FixtureCatalog() {
-  const [status, setStatus] = useState<StatusFilter>("upcoming");
-  const [game, setGame] = useState("all");
+  const [filters, setFilters] = useState<FixtureFilters>({ status: "upcoming", game: "all", offset: 0 });
+  const { status, game, offset } = filters;
   const fixtures = useQuery({
-    queryKey: ["fixtures", FIXTURE_SOURCE],
-    queryFn: ({ signal }) => fetchFixtures(signal),
+    queryKey: ["fixtures", FIXTURE_SOURCE, filters],
+    queryFn: ({ signal }) => fetchFixtures(filters, signal),
     enabled: FIXTURE_SOURCE === "mock" || API_URL !== "",
     refetchInterval: 30_000,
   });
 
-  const items = fixtures.data?.items ?? [];
-  const nowMs = Date.now();
-  const games = useMemo(() => [...new Set(items.map((f) => f.game_id))].sort(), [items]);
-  const shown = items.filter((f) => matchesFilter(f, status, game, nowMs));
+  const fixturePage = fixtures.data;
+  const items = fixturePage?.items ?? [];
+  // Game choices come from the whole catalog, independent of the selected page.
+  const games = fixturePage?.game_ids ?? [];
   const onChain = useOnChainRegistrations(FIXTURE_SOURCE === "api" ? items : []);
 
   return (
@@ -50,7 +42,7 @@ export function FixtureCatalog() {
           <button
             key={s}
             type="button"
-            onClick={() => setStatus(s)}
+            onClick={() => setFilters((current) => ({ ...current, status: s, offset: 0 }))}
             className={`border px-3 py-1 font-display text-xs font-semibold uppercase tracking-wider ${
               status === s ? "border-gold bg-gold text-ink-900" : "border-bronze text-sand hover:border-gold hover:text-gold"
             }`}
@@ -60,11 +52,12 @@ export function FixtureCatalog() {
         ))}
         <select
           value={game}
-          onChange={(e) => setGame(e.target.value)}
+          onChange={(e) => setFilters({ status, game: e.target.value, offset: 0 })}
           aria-label="Filter by game"
           className="border border-bronze bg-ink-900 px-2 py-1 font-display text-xs uppercase tracking-wider text-cream"
         >
           <option value="all">All games</option>
+          {game !== "all" && !games.includes(game) && <option value={game}>{gameLabel(game)}</option>}
           {games.map((g) => (
             <option key={g} value={g}>
               {gameLabel(g)}
@@ -80,13 +73,32 @@ export function FixtureCatalog() {
       {fixtures.isError && (
         <p className="text-signal">Fixture catalog unavailable at {API_URL}. Markets already on the chain are unaffected.</p>
       )}
-      {fixtures.data && shown.length === 0 && <p className="text-sand">No fixtures match this filter.</p>}
+      {fixturePage && items.length === 0 && (
+        <p className="text-sand">{fixturePage.total === 0 ? "No fixtures match this filter." : "No fixtures on this page."}</p>
+      )}
 
       <ul className="flex flex-col gap-2">
-        {shown.map((f) => (
+        {items.map((f) => (
           <FixtureRow key={f.id} fixture={f} registeredOnChain={onChain.get(f.id) === true} />
         ))}
       </ul>
+      {fixturePage && (offset > 0 || fixturePage.total > fixturePage.limit) && (
+        <nav aria-label="Fixture pages" className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn-ghost" disabled={offset === 0}
+            onClick={() => setFilters({ ...filters, offset: Math.max(0, offset - fixturePage.limit) })}>
+            Previous
+          </button>
+          <span className="text-sm text-sand" role="status">
+            {items.length > 0
+              ? `Showing ${offset + 1}–${offset + items.length} of ${fixturePage.total} fixtures`
+              : `${fixturePage.total} matching fixtures`}
+          </span>
+          <button type="button" className="btn-ghost" disabled={offset + fixturePage.limit >= fixturePage.total}
+            onClick={() => setFilters({ ...filters, offset: offset + fixturePage.limit })}>
+            Next
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

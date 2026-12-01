@@ -101,7 +101,13 @@ test("a completed-only catalog is a valid empty Upcoming view and lists every ma
   const items = [completedFixture(9001, ["Alpha", "Bravo"]), completedFixture(9002, ["Charlie", "Delta"])];
   await page.route(
     (url) => url.pathname === "/api/fixtures",
-    (route) => fulfillJson(route, { items, total: items.length, limit: 100, offset: 0 }),
+    (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const matches = params.get("status_group") === "upcoming" ? [] : items;
+      return fulfillJson(route, {
+        items: matches, total: matches.length, limit: Number(params.get("limit")), offset: 0, game_ids: ["cs2"],
+      });
+    },
   );
   await page.goto("/#/fixtures");
   await expect(page.getByRole("heading", { name: "Match schedule" })).toBeVisible();
@@ -111,4 +117,44 @@ test("a completed-only catalog is a valid empty Upcoming view and lists every ma
   await page.getByRole("button", { name: "all", exact: true }).click();
   await expect(links).toHaveCount(items.length);
   await expect(page.getByText("Alpha")).toBeVisible();
+});
+
+test("the fixture catalog reaches later pages and resets the offset when a filter changes", async ({ page }) => {
+  const items = Array.from({ length: 101 }, (_, i) => completedFixture(9001 + i, [`Team ${i + 1}`, "Opponent"]));
+  const last = { ...items[100], game_id: "valorant" };
+  items[100] = last;
+  const upcoming = { ...completedFixture(9200, ["Future", "Opponent"]), match_status: "scheduled", scheduled_start: "2099-12-01T18:00:00Z" };
+  await page.route(
+    (url) => url.pathname === "/api/fixtures",
+    (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const offset = Number(params.get("offset"));
+      const limit = Number(params.get("limit"));
+      const status = params.get("status_group");
+      const game = params.get("game_id");
+      const matches = (status === "upcoming" ? [upcoming] : status === "finished" ? items : [upcoming, ...items])
+        .filter((item) => !game || item.game_id === game);
+      return fulfillJson(route, {
+        items: matches.slice(offset, offset + limit), total: matches.length, limit, offset, game_ids: ["cs2", "valorant"],
+      });
+    },
+  );
+
+  await page.goto("/#/fixtures");
+  await expect(page.getByText("Future", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "finished", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Showing 1–50 of 101 fixtures");
+  await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("status")).toHaveText("Showing 51–100 of 101 fixtures");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.locator('a[href="#/fixtures/9101"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+  await page.getByRole("button", { name: "Previous" }).click();
+  await expect(page.getByRole("status")).toHaveText("Showing 51–100 of 101 fixtures");
+
+  await page.getByRole("combobox", { name: "Filter by game" }).selectOption("valorant");
+  await expect(page.locator('a[href="#/fixtures/9101"]')).toBeVisible();
+  await expect(page.locator('a[href^="#/fixtures/"]')).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Next" })).toHaveCount(0);
 });
