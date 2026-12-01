@@ -1,6 +1,10 @@
 # M4 Contract ABI and Handoff
 
-Status: **M4 contract implementation and exact ABI/event artifacts merged in PR #37; economic proof and invariants merged in PR #38; locally verified, not deployed to Sepolia.** This is the ABI baseline for dependent work. A deployment-specific manifest, Safe/VRF setup, role handoff, and consumer integration remain pending. ABI changes require coordinated review and regenerated build artifacts.
+Status: **frozen ABI deployed to Ethereum Sepolia on November 2, 2026.** The canonical addresses,
+deployment block, ABI digests, Safe/VRF setup, and role handoff are recorded in
+[`manifest.post-setup.json`](../../../deployments/sepolia-2026-11-02/manifest.post-setup.json). The
+public lifecycle and consumer integration are recorded in the M5 evidence. ABI changes require a
+coordinated review, regenerated artifacts, a new deployment handoff, and cross-layer acceptance.
 
 ## Implemented interface constraints
 

@@ -8,11 +8,10 @@ settlement/VOID, claims, creator surplus, M4 indexed APIs, signer gateways, port
 and operator-gated PandaScore ingestion. The [exact ABI and handoff](deployments/README.md) pair the
 current implementation with the fresh M4 Sepolia deployment.
 
-Milestone 5 now owns public Vercel/Render/Supabase integration, expanded integration and recovery
-testing, remaining Sepolia lifecycle evidence, defect reporting, and draft user/developer guides.
-The root `render.yaml` defines the M5 API plus isolated indexer, registrar, and proposer workers;
-automatic deploys are disabled and paid workers are suspended outside controlled evidence windows.
-The historical M3 handoff remains available only as an earlier release record.
+The final system uses a Vercel frontend, a public Render FastAPI service, Supabase PostgreSQL,
+three isolated operator-run worker processes, and the November 2 Ethereum Sepolia deployment. The full challenged lifecycle,
+including real VRF selection, resolver voting, settlement, claims, and surplus reconciliation, is
+recorded in the M5 evidence. The historical M3 handoff remains only as an earlier release record.
 
 ## What Works Now
 
@@ -37,15 +36,17 @@ The historical M3 handoff remains available only as an earlier release record.
 
 - Sample match data is fake Milestone 2 display data only.
 - PostgreSQL/Supabase is not authoritative for real market state.
-- Contracts are authoritative for market state, positions, resolution and payouts. The M4
-  implementation and Sepolia deployment are merged; public hosted integration is active M5 work.
-- Ethereum Sepolia (chain ID `11155111`) is the selected Milestone 3 testnet; the team is not planning a network migration during MVP integration.
-- The full M3 quote-to-buy-to-indexer-to-frontend flow works on a local Anvil chain; the contracts are live on Sepolia but the hosted indexer/API is not yet. The old M2 address is not an M3 deployment.
+- Contracts are authoritative for market state, positions, resolution, and payouts. Supabase holds
+  derived projections and operational review/audit records.
+- Ethereum Sepolia (chain ID `11155111`) is the final public testnet; the team is not planning a
+  network migration for this release.
+- The public frontend and API use the M4 Sepolia deployment. Local Anvil remains the reproducible
+  environment for long deadline and failure-path testing.
 - ACON is the test-only payment/collateral token; Sepolia ETH pays gas. The current M4 deployment
   and consumers support buys, sells, resolution, and payouts; the M3 deployment is historical.
 - The [current contract ABI](docs/agent/interfaces/CONTRACT_ABI.md) describes the implementation; the [M3 interface](docs/agent/interfaces/M3_TRADING_INTERFACE.md) describes the historical deployment. Pair addresses and ABIs from the same release.
-- The [Milestone 5 plan](docs/agent/milestones/MILESTONE_5.md) defines current testing,
-  public-deployment, evidence, defect, and draft-guide work. The M4 design remains frozen.
+- The [final architecture](docs/agent/ARCHITECTURE.md), [developer guide](docs/DEVELOPER_GUIDE.md),
+  and [deployment runbook](docs/agent/DEPLOYMENT_RUNBOOK.md) describe the released system.
 
 ## Quick Start (macOS / Linux)
 
@@ -278,7 +279,9 @@ This uses the deployed M3 contracts and a locally running API/indexer. Use Postg
    python -m scripts.smoke_sepolia --manifest ../deployments/sepolia-m3.json --api-base-url http://localhost:8000
    ```
 
-This verifies Sepolia events against the database and local API. The complete browser trading flow has been verified on local Anvil. A browser-initiated Sepolia buy and a Render/Vercel deployment remain separate follow-ups; describe them as pending if presenting this local setup.
+This local procedure verifies Sepolia events against a developer database and API. It is a fallback
+for development; the final public Vercel/Render/Supabase stack is documented in the deployment
+runbook.
 
 ## Run Checks
 
@@ -330,7 +333,7 @@ The frontend is a static Vite build with hash routes, so it needs no server rewr
 | `VITE_PREDICTION_MARKET_ADDRESS` | `0x03ae48f03C7822540a91DA2168602bd49dC510E9` |
 | `VITE_ACON_TOKEN_ADDRESS` | `0xf85b2278a810410c6AE0b7490d34671E0C8e6E90` |
 | `VITE_DEMO_MARKET_ID` | `0` |
-| `VITE_API_URL` | the public Render API URL (leave unset until Render is live; the app then shows contract reads only and the mock fixture catalog) |
+| `VITE_API_URL` | `https://ac-on-esports-prediction-market.onrender.com` for the public deployment |
 
 Vite inlines these at build time, so redeploy after changing any of them. Give the exact Vercel origin to the backend owner for CORS, then rerun the browser journeys against the public URL with `PLAYWRIGHT_EXPECT_API=1`.
 
@@ -349,14 +352,17 @@ On 2026-11-07 the frontend owner (Adriel) applied every non-breaking fix (`npm a
 
 The only automatic fix is `npm audit fix --force`, which upgrades `wagmi` 2 → 3 (a breaking major). **Mitigation:** the app is testnet-only and these packages run client-side in the user's own browser, not on a server we host. **Owner:** Adriel. **Plan (M5):** upgrade `wagmi`/`viem` together on a separate branch before public Vercel hosting, then rerun the wallet, trade, claim, build and audit checks. Do not apply the major upgrade without that integration testing.
 
-## Not Here Yet
+## Known Limitations
 
-- Fresh M4 deployment, Safe/VRF and service-role setup, and frontend/backend integration of the merged lifecycle.
-- A hosted Ethereum Sepolia guarded-buy demonstration through the deployed frontend, indexer, and API. Use MetaMask for Sepolia writes; Coinbase Smart Wallet currently supports reads there but not transactions.
-- Vercel deployment of the frontend.
-- Oracle service implementation.
-- Persistent Render worker/API validation against the confirmed Sepolia creation and trade events.
-- Real Safe/VRF subscription setup and focused Sepolia resolver/settlement smoke for the current contracts.
+- AC_ON is testnet-only; ACON has no monetary value and Sepolia ETH is used only for gas.
+- PandaScore is informational. Fixture and result actions require independent organizer evidence and
+  human review.
+- Resolver conflict controls operate at the address level and cannot detect undisclosed common
+  control of multiple wallets.
+- Hosted API, worker, RPC, provider, or database outages can delay discovery and indexed history,
+  but cannot rewrite authoritative contract balances, settlement, or payouts.
+- Long timeout/replacement paths are reproduced with time-controlled Anvil tests rather than
+  waiting days on public Sepolia.
 
 ## Notes
 
