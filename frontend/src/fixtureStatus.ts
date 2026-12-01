@@ -23,6 +23,32 @@ export function matchStatusTone(status: MatchStatus): Tone {
   return "bad";
 }
 
+export type FixtureStatusGroup = "upcoming" | "finished";
+
+/**
+ * Provider imports are observations rather than a continuously running clock,
+ * so a stale `scheduled` row must not remain Upcoming after its start time.
+ * This is display-only: a past start does not manufacture a completed result.
+ */
+export function fixtureStatusGroup(fixture: Fixture, nowMs: number = Date.now()): FixtureStatusGroup {
+  if (fixture.match_status === "scheduled") {
+    const startMs = Date.parse(fixture.scheduled_start);
+    return Number.isFinite(startMs) && startMs <= nowMs ? "finished" : "upcoming";
+  }
+  if (fixture.match_status === "live" || fixture.match_status === "postponed") return "upcoming";
+  return "finished";
+}
+
+export function fixtureStatusView(
+  fixture: Fixture,
+  nowMs: number = Date.now(),
+): { label: string; tone: Tone } {
+  if (fixture.match_status === "scheduled" && fixtureStatusGroup(fixture, nowMs) === "finished") {
+    return { label: "Awaiting result", tone: "warn" };
+  }
+  return { label: MATCH_STATUS_LABELS[fixture.match_status], tone: matchStatusTone(fixture.match_status) };
+}
+
 export interface RegistrationView {
   label: string;
   tone: Tone;

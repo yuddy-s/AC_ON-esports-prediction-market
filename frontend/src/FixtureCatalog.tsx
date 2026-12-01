@@ -3,19 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { API_URL, FIXTURE_SOURCE } from "./config";
 import { Badge } from "./Badge";
 import { fetchFixtures, type Fixture } from "./fixturesApi";
-import { describeRegistration, gameLabel, MATCH_STATUS_LABELS, matchStatusTone } from "./fixtureStatus";
+import { describeRegistration, fixtureStatusGroup, fixtureStatusView, gameLabel } from "./fixtureStatus";
 import { useOnChainRegistrations } from "./CreateMarket";
 import { fixtureHref } from "./router";
 import { Tag } from "./ui";
 
 type StatusFilter = "upcoming" | "finished" | "all";
 
-const UPCOMING = new Set(["scheduled", "live", "postponed"]);
-
-function matchesFilter(fixture: Fixture, status: StatusFilter, game: string): boolean {
+function matchesFilter(fixture: Fixture, status: StatusFilter, game: string, nowMs: number): boolean {
   if (game !== "all" && fixture.game_id !== game) return false;
-  if (status === "upcoming") return UPCOMING.has(fixture.match_status);
-  if (status === "finished") return !UPCOMING.has(fixture.match_status);
+  if (status !== "all") return fixtureStatusGroup(fixture, nowMs) === status;
   return true;
 }
 
@@ -30,8 +27,9 @@ export function FixtureCatalog() {
   });
 
   const items = fixtures.data?.items ?? [];
+  const nowMs = Date.now();
   const games = useMemo(() => [...new Set(items.map((f) => f.game_id))].sort(), [items]);
-  const shown = items.filter((f) => matchesFilter(f, status, game));
+  const shown = items.filter((f) => matchesFilter(f, status, game, nowMs));
   const onChain = useOnChainRegistrations(FIXTURE_SOURCE === "api" ? items : []);
 
   return (
@@ -99,6 +97,7 @@ function FixtureRow({ fixture, registeredOnChain }: { fixture: Fixture; register
     ? { label: "Registered", tone: "good" as const }
     : describeRegistration(fixture.registration_request_status);
   const start = new Date(fixture.scheduled_start);
+  const status = fixtureStatusView(fixture);
   return (
     <li>
       <a
@@ -118,7 +117,7 @@ function FixtureRow({ fixture, registeredOnChain }: { fixture: Fixture; register
           </p>
         </div>
         <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1 sm:justify-end">
-          <Badge tone={matchStatusTone(fixture.match_status)}>{MATCH_STATUS_LABELS[fixture.match_status]}</Badge>
+          <Badge tone={status.tone}>{status.label}</Badge>
           <Badge tone={registration.tone}>{registration.label}</Badge>
         </div>
       </a>
