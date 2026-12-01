@@ -6,7 +6,10 @@ const EXPECT_API = process.env.PLAYWRIGHT_EXPECT_API === "1";
 
 const isStatus = (url: string) => url.includes("/api/v2/indexer/status");
 const isMarket0History = (url: string) => url.includes("/api/v2/markets/0/history");
-const isFixtureList = (url: string) => url.includes("/api/fixtures?");
+const isAllFixtures = (url: string) => {
+  const { pathname, searchParams } = new URL(url);
+  return pathname === "/api/fixtures" && !searchParams.has("status_group");
+};
 
 // Console errors and failed same-site or API requests fail the test (CORS failures show up here).
 function watchForErrors(page: Page): string[] {
@@ -70,10 +73,10 @@ test("a market page shows its resolution and details without a wallet", async ({
 
 test("fixture catalog loads", async ({ page }) => {
   const errors = watchForErrors(page);
-  const list = EXPECT_API ? page.waitForResponse((r) => isFixtureList(r.url())) : null;
   await page.goto("/#/fixtures");
   await expect(page.getByRole("heading", { name: "Match schedule" })).toBeVisible();
   // The catalog opens on Upcoming; a healthy catalog may hold only completed matches.
+  const list = EXPECT_API ? page.waitForResponse((r) => isAllFixtures(r.url())) : null;
   await page.getByRole("button", { name: "all", exact: true }).click();
   const links = page.locator('a[href^="#/fixtures/"]');
   if (list) {
