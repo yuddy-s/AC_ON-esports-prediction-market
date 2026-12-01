@@ -1,4 +1,6 @@
-from fastapi import Depends, FastAPI, HTTPException
+import logging
+
+from fastapi import Depends, FastAPI, HTTPException, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -12,6 +14,7 @@ from app.models import SampleMatch
 from app.schemas import HealthResponse, SampleMatchRead
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 def _frontend_origins(origin: str) -> list[str]:
@@ -42,15 +45,21 @@ app.include_router(m4_router)
 app.include_router(fixture_router)
 
 
-@app.get("/health", response_model=HealthResponse)
-def health(session: Session = Depends(get_session)) -> HealthResponse:
+@app.get(
+    "/health",
+    response_model=HealthResponse,
+    responses={503: {"model": HealthResponse, "description": "Database unavailable"}},
+)
+def health(response: Response, session: Session = Depends(get_session)) -> HealthResponse:
     try:
         session.execute(text("SELECT 1"))
     except Exception as exc:
+        logger.warning("Database readiness check failed (%s)", type(exc).__name__)
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return HealthResponse(
             status="degraded",
             database="unavailable",
-            message=f"Backend is running, but database check failed: {exc}",
+            message="Database is temporarily unavailable.",
         )
 
     return HealthResponse(
