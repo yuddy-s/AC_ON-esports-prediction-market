@@ -384,9 +384,10 @@ def test_database_failure_reports_degraded_health_and_fails_indexed_reads() -> N
     finally:
         app.dependency_overrides.clear()
 
-    assert health.status_code == 200
+    assert health.status_code == 503
     assert health.json()["status"] == "degraded"
     assert health.json()["database"] == "unavailable"
+    assert health.json()["message"] == "Database is temporarily unavailable."
     assert markets.status_code == 500
     assert status.status_code == 500
     assert trades.status_code == 500
