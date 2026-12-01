@@ -1,6 +1,7 @@
 # Milestone 6: Final Product
 
-Status: planned
+Status: finalization in progress; implementation and public lifecycle are complete, with release
+documentation and final presentation preparation remaining.
 
 ## Course Goal
 
@@ -13,6 +14,8 @@ Deliver the final working product, final demonstration, finalized repository/doc
 - Matthew owns final economic rationale, invariant results, accounting limitations, and parameter documentation.
 - Yudhveer owns final backend/indexer/oracle operations, recovery verification, deployment runbook, and developer-guide completion.
 - Every team member contributes evidence to the retrospective, including successful and unsuccessful AI-assisted work and how generated changes were reviewed.
+
+Economics reference: [economic rationale, parameter values, and accounting limitations](../M6_ECONOMICS.md).
 
 ## Exit Criteria
 

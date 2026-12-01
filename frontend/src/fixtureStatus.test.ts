@@ -4,6 +4,8 @@ import {
   allowsNewRequest,
   canCreateMarket,
   describeRegistration,
+  fixtureStatusGroup,
+  fixtureStatusView,
   outcomeTeams,
   registrationEligibility,
   winnerName,
@@ -103,6 +105,26 @@ describe("registrationEligibility", () => {
   it("explains why a postponed match cannot be registered", () => {
     const result = registrationEligibility(fixture({ match_status: "postponed" }), anHourBefore);
     expect(result).toEqual({ ok: false, reason: "Only scheduled matches can be registered (this one is postponed)." });
+  });
+});
+
+describe("time-aware fixture display status", () => {
+  it("moves a stale scheduled fixture out of Upcoming after its start time", () => {
+    expect(fixtureStatusGroup(fixture(), startMs - 1)).toBe("upcoming");
+    expect(fixtureStatusGroup(fixture(), startMs)).toBe("finished");
+  });
+
+  it("does not invent a completed provider result for a past scheduled fixture", () => {
+    expect(fixtureStatusView(fixture(), startMs)).toEqual({ label: "Awaiting result", tone: "warn" });
+    expect(fixtureStatusView(fixture({ match_status: "completed" }), startMs)).toEqual({
+      label: "Completed",
+      tone: "neutral",
+    });
+  });
+
+  it("keeps live and postponed fixtures active until the provider reports a terminal state", () => {
+    expect(fixtureStatusGroup(fixture({ match_status: "live" }), startMs + 86_400_000)).toBe("upcoming");
+    expect(fixtureStatusGroup(fixture({ match_status: "postponed" }), startMs + 86_400_000)).toBe("upcoming");
   });
 });
 

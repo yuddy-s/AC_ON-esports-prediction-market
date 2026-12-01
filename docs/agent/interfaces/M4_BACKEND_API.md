@@ -10,7 +10,8 @@ Current status: PRs #30-#39 are merged. PR #37 provides the locally verified M4 
 
 ## Fixture browsing
 
-- `GET /api/fixtures?game_id=valorant&match_status=scheduled&limit=50&offset=0` returns `{items,total,limit,offset}`. Each item has source identity, scheduled start, status, Team A/B IDs and names, evidence URL/hash, latest result, nullable `registration_request_status`, and `authoritative:false`. That status describes the backend job, not independent chain proof.
+- `GET /api/fixtures?game_id=valorant&status_group=upcoming&limit=50&offset=0` returns `{items,total,limit,offset,game_ids}`. Filters apply before pagination. `total` counts matching fixtures and `game_ids` lists games across the full catalog. `status_group=upcoming` includes future scheduled, live, and postponed matches. `status_group=finished` includes other matches, including past scheduled fixtures awaiting a result. Omit the group to browse all fixtures. The exact `match_status` filter remains available and uses the latest provider observation.
+- Each catalog item has source identity, scheduled start, status, Team A/B IDs and names, evidence URL/hash, latest result, nullable `registration_request_status`, and `authoritative:false`. Registration request status describes the backend job. Confirmed chain evidence is separate.
 - `GET /api/fixtures/{id}` returns one item or 404. `GET /api/fixtures/{id}/results` returns append-only observations oldest first.
 - The catalog ID is an off-chain integer. It is **not** Benny's `bytes32` fixture key. Organizer evidence is imported by the operator; the API does not prove source truth.
 
