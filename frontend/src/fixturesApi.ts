@@ -1,4 +1,5 @@
 import { API_URL, FIXTURE_SOURCE } from "./config";
+import { fixtureStatusGroup } from "./fixtureStatus";
 import { MOCK_FIXTURES, MOCK_RESULTS } from "./mockFixtures";
 
 // Read-only client for the backend fixture catalog (docs/agent/interfaces/
@@ -78,6 +79,7 @@ export interface FixturePage {
   total: number;
   limit: number;
   offset: number;
+  game_ids: string[];
 }
 
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -92,12 +94,35 @@ export function normalizeFixture(raw: Fixture): Fixture {
   return { ...raw, registration_request_status: raw.registration_request_status ?? null };
 }
 
-// The API caps a page at 100; the M4 catalog is a short curated list.
-export async function fetchFixtures(signal?: AbortSignal): Promise<FixturePage> {
+export interface FixtureFilters {
+  status: "upcoming" | "finished" | "all";
+  game: string;
+  offset: number;
+}
+
+const FIXTURE_PAGE_SIZE = 50;
+
+export async function fetchFixtures(filters: FixtureFilters, signal?: AbortSignal): Promise<FixturePage> {
+  const { status, game, offset } = filters;
+  const limit = FIXTURE_PAGE_SIZE;
   if (FIXTURE_SOURCE === "mock") {
-    return { items: MOCK_FIXTURES, total: MOCK_FIXTURES.length, limit: 100, offset: 0 };
+    const now = Date.now();
+    const matches = MOCK_FIXTURES.filter(
+      (fixture) => (game === "all" || fixture.game_id === game)
+        && (status === "all" || fixtureStatusGroup(fixture, now) === status),
+    );
+    return {
+      items: matches.slice(offset, offset + limit),
+      total: matches.length,
+      limit,
+      offset,
+      game_ids: [...new Set(MOCK_FIXTURES.map((fixture) => fixture.game_id))].sort(),
+    };
   }
-  const page = await getJson<FixturePage>("/api/fixtures?limit=100&offset=0", signal);
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (status !== "all") params.set("status_group", status);
+  if (game !== "all") params.set("game_id", game);
+  const page = await getJson<FixturePage>(`/api/fixtures?${params}`, signal);
   return { ...page, items: page.items.map(normalizeFixture) };
 }
 
