@@ -1,8 +1,9 @@
 # AC_ON Final Architecture
 
-Status: final release architecture. The public application uses the M4 contracts deployed to
-Ethereum Sepolia on November 2, 2026. Sepolia is authoritative; Supabase stores derived chain
-projections and append-only operational records.
+Status: final release architecture. The public Vercel frontend and Render API use the M4 contracts
+deployed to Ethereum Sepolia on November 2, 2026. The indexer, registrar, and proposer are isolated
+operator-run processes. Sepolia is authoritative; Supabase stores derived chain projections and
+append-only operational records.
 
 ![Final architecture overview](../diagrams/architecture-overview.png)
 
@@ -16,7 +17,7 @@ The editable source for this diagram is
 | Client | Vercel React/TypeScript frontend | Fixture and market browsing, contract reads, indexed history, and wallet transaction prompts. |
 | Wallet | MetaMask or another connected wallet | Signs market creation, buy, sell, challenge, resolver vote, finalize, and claim transactions. |
 | API | Render FastAPI service | Serves fixtures, reviewed workflow status, indexed history, resolutions, claims, portfolios, and freshness metadata. |
-| Workers | Render indexer, registrar, and proposer services | Indexes confirmed logs; submits approved fixture registrations; submits independently reviewed outcomes. Each responsibility is isolated. |
+| Workers | Locally operated indexer, registrar, and proposer processes | Indexes confirmed logs; submits approved fixture registrations; submits independently reviewed outcomes. Each process and signer responsibility is isolated. |
 | Data | Supabase PostgreSQL | Stores derived projections plus provider observations, reviews, jobs, attempts, and audit records. |
 | Provider | PandaScore plus independent organizer evidence | Supplies informational fixture/result observations. PandaScore is never independent settlement evidence. |
 | Chain | Ethereum Sepolia | Hosts `PredictionMarket`, `MarketPricing`, `ACONTestToken`, and `ResolverRegistry`. This is the source of truth. |
@@ -73,8 +74,9 @@ projections.
 ### Resolution And Claims
 
 1. A reviewed result observation permits the proposer worker to submit immutable YES, NO, or VOID.
-2. An unchallenged proposal can be finalized after its challenge window. A challenge posts a 10
-   ACON bond and opens resolver selection.
+2. An unchallenged proposal can be finalized after its challenge window. A challenge transaction
+   posts a 10 ACON bond and moves the stored state to `DISPUTED`; a separate
+   `requestResolverSelection` transaction starts the resolver draw.
 3. Chainlink VRF selects five eligible resolver addresses. Three matching votes settle YES, NO, or
    VOID; the contract also supports one replacement round and terminal timeout paths.
 4. Users claim from the contract. Winning shares pay one ACON each. A combined VOID claim pays

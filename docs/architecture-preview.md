@@ -1,8 +1,8 @@
 # AC_ON Final Architecture Overview
 
 This page is the presentation-friendly view of the final AC_ON system. The public frontend and API
-run on Vercel and Render, the three isolated backend workers run on Render, Supabase stores derived
-and operational data, and the November 2 contracts run on Ethereum Sepolia. Sepolia is the
+run on Vercel and Render, the three isolated backend workers are operated locally, Supabase stores
+derived and operational data, and the November 2 contracts run on Ethereum Sepolia. Sepolia is the
 authoritative source of truth.
 
 ![AC_ON final architecture](diagrams/architecture-overview.png)
@@ -28,12 +28,13 @@ For component responsibilities, trust boundaries, lifecycle flows, and recovery 
 ```mermaid
 stateDiagram-v2
   [*] --> OPEN: create from registered fixture
-  OPEN --> CLOSED: trading deadline or evidenced early close
+  OPEN --> CLOSED: close/advance-state transaction after deadline, or evidenced early close
   CLOSED --> PROPOSED: reviewed YES / NO / VOID proposal
   CLOSED --> RESOLVER_SELECTION: no proposal after 7 days
   PROPOSED --> FINALIZED: unchallenged YES / NO
   PROPOSED --> VOID: unchallenged VOID
-  PROPOSED --> RESOLVER_SELECTION: challenge + bond
+  PROPOSED --> DISPUTED: challenge transaction + bond
+  DISPUTED --> RESOLVER_SELECTION: requestResolverSelection transaction
   RESOLVER_SELECTION --> RESOLVER_VOTING: VRF selects 5 resolvers
   RESOLVER_SELECTION --> VOID: selection deadline expires
   RESOLVER_VOTING --> FINALIZED: 3 matching YES or NO votes

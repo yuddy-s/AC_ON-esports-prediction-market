@@ -66,8 +66,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Deployed system - Sepolia is authoritative; Supabase stores derived and operational data.",
-      "originalText": "Deployed system - Sepolia is authoritative; Supabase stores derived and operational data.",
+      "text": "Public frontend/API + local workers - Sepolia is authoritative; Supabase stores derived and operational data.",
+      "originalText": "Public frontend/API + local workers - Sepolia is authoritative; Supabase stores derived and operational data.",
       "fontSize": 16,
       "fontFamily": 1,
       "textAlign": "center",
@@ -330,8 +330,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Cloud Services (deployed)",
-      "originalText": "Cloud Services (deployed)",
+      "text": "Hosted + Operator Services",
+      "originalText": "Hosted + Operator Services",
       "fontSize": 22,
       "fontFamily": 1,
       "textAlign": "left",
@@ -528,8 +528,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Render Indexer Worker\nSepolia event projection\ncheckpoint + reorg recovery",
-      "originalText": "Render Indexer Worker\nSepolia event projection\ncheckpoint + reorg recovery",
+      "text": "Local Indexer Process\nSepolia event projection\ncheckpoint + reorg recovery",
+      "originalText": "Local Indexer Process\nSepolia event projection\ncheckpoint + reorg recovery",
       "fontSize": 17,
       "fontFamily": 1,
       "textAlign": "center",
@@ -594,8 +594,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Render Signer Workers\nregistrar + proposer\nseparate restricted roles",
-      "originalText": "Render Signer Workers\nregistrar + proposer\nseparate restricted roles",
+      "text": "Local Signer Processes\nregistrar + proposer\nseparate restricted roles",
+      "originalText": "Local Signer Processes\nregistrar + proposer\nseparate restricted roles",
       "fontSize": 17,
       "fontFamily": 1,
       "textAlign": "center",
@@ -1395,9 +1395,9 @@
       "id": "arch-41",
       "type": "arrow",
       "x": 660,
-      "y": 610,
+      "y": 420,
       "width": 190,
-      "height": -190,
+      "height": 190,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1422,11 +1422,11 @@
       "points": [
         [
           0,
-          0
+          190
         ],
         [
           190,
-          -190
+          0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1476,9 +1476,9 @@
       "id": "arch-43",
       "type": "arrow",
       "x": 1100,
-      "y": 375,
+      "y": 280,
       "width": 160,
-      "height": -95,
+      "height": 95,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1503,11 +1503,11 @@
       "points": [
         [
           0,
-          0
+          95
         ],
         [
           160,
-          -95
+          0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1519,8 +1519,8 @@
     {
       "id": "arch-44",
       "type": "text",
-      "x": 1245.92,
-      "y": 300,
+      "x": 1095,
+      "y": 305,
       "width": 188.16000000000003,
       "height": 17.5,
       "angle": 0,
@@ -1726,9 +1726,9 @@
       "id": "arch-49",
       "type": "arrow",
       "x": 1450,
-      "y": 595,
+      "y": 280,
       "width": 20,
-      "height": -315,
+      "height": 315,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1753,19 +1753,19 @@
       "points": [
         [
           0,
-          0
+          315
         ],
         [
           20,
-          -40
+          275
         ],
         [
           20,
-          -275
+          40
         ],
         [
           0,
-          -315
+          0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1814,9 +1814,9 @@
     {
       "id": "arch-51",
       "type": "arrow",
-      "x": 1190,
+      "x": 660,
       "y": 392,
-      "width": -530,
+      "width": 530,
       "height": 258,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1841,11 +1841,11 @@
       "locked": false,
       "points": [
         [
-          0,
+          530,
           0
         ],
         [
-          -530,
+          0,
           258
         ]
       ],
@@ -2079,8 +2079,8 @@
     {
       "id": "arch-61",
       "type": "text",
-      "x": 1328,
-      "y": 301,
+      "x": 1340,
+      "y": 315,
       "width": 112,
       "height": 17.5,
       "angle": 0,
@@ -2168,8 +2168,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Solid arrows show deployed reads, writes, events, and service flows.",
-      "originalText": "Solid arrows show deployed reads, writes, events, and service flows.",
+      "text": "Solid arrows show active reads, writes, events, and service flows.",
+      "originalText": "Solid arrows show active reads, writes, events, and service flows.",
       "fontSize": 17,
       "fontFamily": 1,
       "textAlign": "left",

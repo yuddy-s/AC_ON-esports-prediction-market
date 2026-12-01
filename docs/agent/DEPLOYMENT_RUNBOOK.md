@@ -1,6 +1,7 @@
 # AC_ON Deployment And Recovery Runbook
 
-Status: final release runbook for the Vercel, Render, Supabase, and Ethereum Sepolia deployment.
+Status: final release runbook. Vercel and the Render API are public; the indexer, registrar, and
+proposer are isolated local operator processes connected to Supabase and Ethereum Sepolia.
 Historical M3 addresses and procedures are intentionally excluded.
 
 ## Canonical Release
@@ -21,18 +22,19 @@ Never mix an address, deployment block, or ABI from another release.
 
 ## Service Layout
 
-The root [`render.yaml`](../../render.yaml) defines four manually deployed Render services from the
-same reviewed commit:
+The recorded deployment uses one Render service plus three local processes from the same reviewed
+commit:
 
-| Service | Command | Instances | Sensitive scope |
+| Process | Command | Instances | Sensitive scope |
 |---|---|---:|---|
 | `acon-api` | `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT` | 1+ web | Database only |
-| `acon-indexer` | `cd backend && python -m app.indexer.worker` | exactly 1 | Database and RPC |
-| `acon-registrar` | `cd backend && python -m app.registrar_process` | exactly 1 | Database, RPC, registrar key |
-| `acon-proposer` | `cd backend && python -m app.proposer_process` | exactly 1 | Database, RPC, proposer key |
+| Local indexer | `cd backend && python -m app.indexer.worker` | exactly 1 | Database and RPC |
+| Local registrar | `cd backend && python -m app.registrar_process` | at most 1 | Database, RPC, registrar key |
+| Local proposer | `cd backend && python -m app.proposer_process` | at most 1 | Database, RPC, proposer key |
 
-Automatic deployment is disabled. Each worker has an explicit enable flag so reviewed code and
-configuration can be deployed before processing begins.
+The worker entries in [`render.yaml`](../../render.yaml) are an optional future handoff and are
+disabled by default. They are not part of the recorded deployment. Do not start a hosted worker
+while its local counterpart is active; the indexer must never have two checkpoint writers.
 
 ## Pre-Deployment Checklist
 
@@ -43,8 +45,8 @@ configuration can be deployed before processing begins.
    Sepolia ETH.
 5. Confirm the Safe owns contract administration and the VRF subscription, and the market remains a
    registered consumer.
-6. Confirm secrets exist only in the appropriate Render service. Do not host Safe-owner, resolver,
-   creator, trader, or challenger keys.
+6. Confirm the API has only its database/CORS configuration and worker secrets exist only in the
+   ignored local environment. Do not host Safe-owner, resolver, creator, trader, or challenger keys.
 7. Keep the PandaScore token in the private import/review environment unless that service actually
    performs the import. It never belongs in the frontend.
 
@@ -66,11 +68,26 @@ downgrade.
 
 1. Deploy `acon-api`. Set `DATABASE_URL` and the exact Vercel `FRONTEND_ORIGIN`.
 2. Check `/health` and verify the actual GET response includes the allowed CORS origin.
-3. Deploy `acon-indexer` with the canonical public values, `DATABASE_URL`, and `SEPOLIA_RPC_URL`.
-   Enable exactly one instance.
+3. On the operator machine, check that no other indexer uses the shared database. Start exactly one
+   local indexer with the canonical public values, `DATABASE_URL`, and `SEPOLIA_RPC_URL`:
+
+   ```powershell
+   cd backend
+   python -m app.indexer.worker
+   ```
 4. Wait for `/api/v2/indexer/status` to match chain, contract, deployment block, ABI, confirmation
    depth, recent update time, and configured maximum block lag.
-5. Deploy and enable `acon-registrar` and `acon-proposer` with separate keys and services.
+5. Inspect the expected queues, then start registrar and proposer in separate local terminals only
+   when processing is intended:
+
+   ```powershell
+   cd backend
+   python -m app.registrar_process
+   python -m app.proposer_process
+   ```
+
+   Use `--once` for one controlled pass. Each process reads only its own role key from the ignored
+   local environment.
 6. Deploy/redeploy Vercel with `VITE_API_URL` set to the Render API and the canonical public contract
    addresses.
 7. Run the public smoke command and inspect the sanitized output before storing it.
@@ -120,14 +137,14 @@ mismatch, stale timestamp, or excessive block lag.
 
 ### API Or Database Failure
 
-1. Disable write workers if database health is uncertain.
+1. Stop the local registrar and proposer if database health is uncertain.
 2. Verify Supabase availability and `/health` without printing the connection string.
 3. Restore configuration or application code from the last reviewed release.
-4. Restart the API, then workers one at a time, checking counts and queues after each.
+4. Restart the Render API, then local processes one at a time, checking counts and queues after each.
 
 ### Indexer Failure Or Reorganization
 
-1. Stop duplicate instances and retain one worker.
+1. Stop duplicate local instances and retain exactly one indexer.
 2. Verify RPC chain ID, contract, deployment block, ABI, and checkpoint hash.
 3. Resume normally for transient failures or missed ranges.
 4. Use `python -m app.indexer.worker --rebuild` only in a maintenance window when canonical repair
@@ -142,18 +159,18 @@ submitted. Never delete the uncertain attempt to make a queue appear clean.
 
 ### Key Compromise
 
-1. Disable the signer service.
+1. Stop the affected local signer process.
 2. Revoke the role through the Safe.
 3. Grant/fund a new testnet account with only the required role.
-4. Reconcile pending work and rotate the Render-managed secret.
+4. Reconcile pending work and rotate the value in the ignored local environment.
 5. Restart and record public addresses/transactions only.
 
 ## Rollback
 
 - Roll application services back to the previous reviewed commit; do not automatically downgrade
   the shared database.
-- If the API release is bad, keep signer workers disabled until API/database compatibility is known.
-- If a worker release is bad, disable only that worker and leave the API/other roles isolated.
+- If the API release is bad, keep local signer processes stopped until API/database compatibility is known.
+- If a worker release is bad, stop only that local process and leave the API/other roles isolated.
 - Contract redeployment is a last resort for a confirmed contract-level blocker and requires a new
   manifest, ABI, deployment block, frontend configuration, indexer registration, and Safe/role/VRF
   setup. Existing contracts and evidence remain immutable.

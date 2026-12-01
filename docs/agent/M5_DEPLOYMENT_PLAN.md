@@ -1,7 +1,7 @@
 # M5 Public Deployment And Rollback Plan
 
-Status: final deployment plan. AC_ON uses the Vercel frontend, Render API and three isolated
-workers, Supabase PostgreSQL, and the November 2 Ethereum Sepolia contracts.
+Status: final deployment plan. AC_ON uses the Vercel frontend, public Render API, three isolated
+local operator processes, Supabase PostgreSQL, and the November 2 Ethereum Sepolia contracts.
 
 The full public lifecycle - reviewed fixture, market creation, buys/sell, proposal, bonded
 challenge, fulfilled Chainlink VRF draw, five-member committee, votes, settlement, claims, and
@@ -18,9 +18,9 @@ Browser / MetaMask
        -> Render FastAPI API -> Supabase PostgreSQL
        -> Ethereum Sepolia contracts
 
-Render indexer (exactly one) -> Sepolia events -> Supabase projections
-Render registrar             -> approved fixture jobs -> Sepolia registrar role
-Render proposer              -> reviewed result intents -> Sepolia proposer role
+Local indexer (exactly one) -> Sepolia events -> Supabase projections
+Local registrar             -> approved fixture jobs -> Sepolia registrar role
+Local proposer              -> reviewed result intents -> Sepolia proposer role
 Private provider/review flow -> Supabase observations and audit records
 ```
 
@@ -34,9 +34,9 @@ accounts. Sepolia contracts remain authoritative.
 |---|---|---|
 | Vercel | chain, contract/token addresses, Render API URL | none |
 | Render API | exact Vercel origin | database URL |
-| Render indexer | chain/address/block, ABI, confirmation depth | database URL, RPC URL |
-| Render registrar | public contract configuration | database URL, RPC URL, registrar key |
-| Render proposer | public contract configuration | database URL, RPC URL, proposer key |
+| Local indexer | chain/address/block, ABI, confirmation depth | database URL, RPC URL |
+| Local registrar | public contract configuration | database URL, RPC URL, registrar key |
+| Local proposer | public contract configuration | database URL, RPC URL, proposer key |
 | Private operator flow | provider selection | database URL, PandaScore token and review access |
 | Team custody | Safe/VRF/resolver public configuration | Safe-owner and resolver keys; never hosted |
 
@@ -50,14 +50,15 @@ tested.
 2. Back up Supabase; record counts and the current Alembic revision.
 3. Apply migrations once and verify `20261102_0008` with preserved counts.
 4. Deploy the Render API and verify `/health` plus GET-response CORS.
-5. Enable exactly one Render indexer and verify chain/address/ABI, safe block, update age, and lag.
-6. Enable registrar/proposer only after verifying their roles, balances, and expected queues.
+5. Start exactly one local indexer and verify chain/address/ABI, safe block, update age, and lag.
+6. Start the local registrar/proposer only after verifying their roles, balances, and expected queues.
 7. Deploy Vercel with the public API and exact Sepolia addresses.
 8. Run public smoke, browser reads, and controlled MetaMask acceptance writes.
 9. Store sanitized evidence and restart services individually to verify recovery.
 
-Automatic Render deployments remain disabled so signer processes do not restart from unreviewed
-commits. The root `render.yaml` is the reviewed four-service definition.
+The root `render.yaml` retains an optional hosted-worker handoff, disabled by default. It does not
+describe the recorded active topology. Never start a hosted worker while the corresponding local
+process is active.
 
 ## Readiness And Monitoring
 
@@ -90,7 +91,7 @@ Detailed commands, recovery steps, and key rotation are in the
 ## Release Checklist
 
 - [x] Public Vercel frontend and Render API are reachable.
-- [x] Render definition separates API, indexer, registrar, and proposer without secret values.
+- [x] Public Render API and three isolated local worker processes are documented without secrets.
 - [x] Supabase head is `20261102_0008` and PostgreSQL parity runs in disposable CI.
 - [x] Public smoke validates health, GET CORS, chain/address/block/ABI, age, and block lag.
 - [x] Full Sepolia VRF-to-settlement lifecycle and cross-layer reconciliation are recorded.

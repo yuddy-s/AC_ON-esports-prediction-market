@@ -8,8 +8,8 @@ settlement/VOID, claims, creator surplus, M4 indexed APIs, signer gateways, port
 and operator-gated PandaScore ingestion. The [exact ABI and handoff](deployments/README.md) pair the
 current implementation with the fresh M4 Sepolia deployment.
 
-The final system uses a Vercel frontend, Render FastAPI service and three isolated workers,
-Supabase PostgreSQL, and the November 2 Ethereum Sepolia deployment. The full challenged lifecycle,
+The final system uses a Vercel frontend, a public Render FastAPI service, Supabase PostgreSQL,
+three isolated operator-run worker processes, and the November 2 Ethereum Sepolia deployment. The full challenged lifecycle,
 including real VRF selection, resolver voting, settlement, claims, and surplus reconciliation, is
 recorded in the M5 evidence. The historical M3 handoff remains only as an earlier release record.
 

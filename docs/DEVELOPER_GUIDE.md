@@ -1,7 +1,7 @@
 # AC_ON Developer Guide
 
-Status: final release guide. AC_ON is deployed on Vercel, Render, Supabase PostgreSQL, and Ethereum
-Sepolia. The canonical contract handoff is
+Status: final release guide. AC_ON uses a public Vercel frontend and Render API, Supabase PostgreSQL,
+locally operated workers, and Ethereum Sepolia. The canonical contract handoff is
 [`deployments/sepolia-2026-11-02/manifest.post-setup.json`](../deployments/sepolia-2026-11-02/manifest.post-setup.json).
 
 ## Architecture And Trust Boundaries
@@ -10,12 +10,12 @@ Ethereum Sepolia contracts are authoritative for fixture registration, markets, 
 resolution, and payouts. The React frontend combines direct contract reads with indexed history
 from FastAPI. Supabase stores rebuildable projections and non-rebuildable operational/audit records.
 
-The Render deployment separates four processes:
+The deployed/operated system separates four processes:
 
 - `acon-api`: public FastAPI web service; no signer key.
-- `acon-indexer`: exactly one event indexer; no signer key.
-- `acon-registrar`: submits independently approved fixture registrations with only the registrar key.
-- `acon-proposer`: submits independently reviewed outcomes with only the proposer key.
+- Local indexer: exactly one event indexer; no signer key.
+- Local registrar: submits independently approved fixture registrations with only the registrar key.
+- Local proposer: submits independently reviewed outcomes with only the proposer key.
 
 PandaScore supplies informational observations and never determines settlement. An observation must
 pass the independent [evidence review checklist](agent/EVIDENCE_REVIEW_CHECKLIST.md) before either
@@ -80,9 +80,9 @@ provider tokens, or private keys to the browser.
 | Process | Required private configuration | Must not receive |
 |---|---|---|
 | API | `DATABASE_URL` | RPC/provider credentials and every private key |
-| Indexer | `DATABASE_URL`, `SEPOLIA_RPC_URL` | Registrar/proposer keys |
-| Registrar | `DATABASE_URL`, `SEPOLIA_RPC_URL`, `REGISTRAR_PRIVATE_KEY` | Proposer, Safe-owner, or resolver keys |
-| Proposer | `DATABASE_URL`, `SEPOLIA_RPC_URL`, `PROPOSER_PRIVATE_KEY` | Registrar, Safe-owner, or resolver keys |
+| Local indexer | `DATABASE_URL`, `SEPOLIA_RPC_URL` | Registrar/proposer keys |
+| Local registrar | `DATABASE_URL`, `SEPOLIA_RPC_URL`, `REGISTRAR_PRIVATE_KEY` | Proposer, Safe-owner, or resolver keys |
+| Local proposer | `DATABASE_URL`, `SEPOLIA_RPC_URL`, `PROPOSER_PRIVATE_KEY` | Registrar, Safe-owner, or resolver keys |
 | Private import/review operator | `DATABASE_URL`, PandaScore token when enabled | Any browser exposure |
 | Frontend | Public chain, contract, ABI, and API values only | All secrets |
 
@@ -119,14 +119,15 @@ checks, pricing vectors, Slither, and coverage. Secret scanning runs separately.
 
 ## Deployment
 
-The root `render.yaml` is the reviewed service definition. Automatic deployments are disabled so
-signer processes do not restart from unreviewed commits. Deploy in this order:
+The public deployment uses the Render API service only. The worker definitions in `render.yaml` are
+an optional reviewed handoff, not evidence that hosted workers are active. Operate in this order:
 
 1. Back up Supabase and apply migration `20261102_0008`.
 2. Deploy the API and verify `/health` and exact Vercel CORS.
-3. Deploy exactly one indexer and wait for `/api/v2/indexer/status` to report the correct chain,
+3. Start exactly one local indexer and wait for `/api/v2/indexer/status` to report the correct chain,
    contract, ABI, deployment block, recent update time, and acceptable block lag.
-4. Deploy registrar and proposer with separate managed secrets and narrow on-chain roles.
+4. Start the local registrar and proposer only for reviewed queues, using separate local secrets and
+   narrow on-chain roles.
 5. Deploy/redeploy Vercel with the public Render API URL.
 6. Run the read-only public smoke, then a controlled wallet lifecycle test.
 
@@ -154,7 +155,8 @@ Public endpoints:
 3. Generate and fund a replacement testnet-only account privately.
 4. Grant only the replacement's required role.
 5. Reconcile pending jobs, receipts, nonces, and contract state.
-6. Replace the managed secret without logging it and restart the single worker.
+6. Replace the value in the ignored local environment without logging it and restart the single
+   worker.
 7. Record only public addresses and transaction hashes in sanitized evidence.
 
 Safe-owner and resolver keys are never application-service secrets.
