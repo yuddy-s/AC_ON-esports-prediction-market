@@ -6,6 +6,7 @@ import { fetchFixture, fetchFixtureResults, type Fixture, type ResultObservation
 import {
   allowsNewRequest,
   describeRegistration,
+  fixtureStatusView,
   gameLabel,
   MATCH_STATUS_LABELS,
   matchStatusTone,
@@ -152,13 +153,14 @@ function FixtureBody({
 }
 
 function Matchup({ fixture }: { fixture: Fixture }) {
+  const status = fixtureStatusView(fixture);
   return (
     <div className="hud overflow-hidden bg-ink-900">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bronze/50 px-5 py-2">
         <span className="font-mono text-[11px] uppercase text-dust">
           {gameLabel(fixture.game_id)} · FIX-{String(fixture.id).padStart(3, "0")}
         </span>
-        <Badge tone={matchStatusTone(fixture.match_status)}>{MATCH_STATUS_LABELS[fixture.match_status]}</Badge>
+        <Badge tone={status.tone}>{status.label}</Badge>
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-5 py-6">
         <TeamSide name={fixture.team_a_name} outcome="YES" align="left" color="text-win" />
