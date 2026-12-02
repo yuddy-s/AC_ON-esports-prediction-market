@@ -48,6 +48,23 @@ recorded in the M5 evidence. The historical M3 handoff remains only as an earlie
 - The [final architecture](docs/agent/ARCHITECTURE.md), [developer guide](docs/DEVELOPER_GUIDE.md),
   and [deployment runbook](docs/agent/DEPLOYMENT_RUNBOOK.md) describe the released system.
 
+## Deployed Contracts (v1.0.0)
+
+Release [`v1.0.0`](https://github.com/yuddy-s/AC_ON-esports-prediction-market/releases/tag/v1.0.0)
+(commit `3c80561`) uses the November 2 Ethereum Sepolia deployment from source `721a6fe`;
+`contracts/src` is unchanged between the two commits. Chain ID `11155111`.
+
+| Contract | Address | Deployment block | ABI |
+|---|---|---:|---|
+| ACONTestToken | `0xf85b2278a810410c6AE0b7490d34671E0C8e6E90` | 12051217 | `deployments/abi/ACONTestToken.721a6fef039a.24700f6539ab.abi.json` |
+| MarketPricing | `0x9d2bC542cD5028E360F16Bc8cE9043dBfCF1ceEA` | 12051219 | `deployments/abi/MarketPricing.721a6fef039a.70aeb0507ae0.abi.json` |
+| ResolverRegistry | `0x72deD592bCDCFd92db58D1E99A83fDa36b54f831` | 12051221 | `deployments/abi/ResolverRegistry.721a6fef039a.f835cc69f74b.abi.json` |
+| PredictionMarket | `0x03ae48f03C7822540a91DA2168602bd49dC510E9` | 12051223 | `deployments/abi/PredictionMarket.721a6fef039a.4af9297937eb.abi.json` |
+
+- Deployment manifest: `deployments/sepolia-2026-11-02/manifest.post-setup.json`
+- Contract administration: 2-of-3 Safe `0xE33DDf0E7224245efe3D6BFcb39A78C22fbbAaac`
+- VRF: coordinator `0x9DdfaCa8183c41ad55329BdeeD9F6A8d53168B1B`, subscription owned by the Safe
+
 ## Quick Start (macOS / Linux)
 
 Requires Git, Node.js LTS, and Python 3. Use two terminal windows.
